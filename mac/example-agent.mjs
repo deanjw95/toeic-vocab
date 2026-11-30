@@ -65,7 +65,7 @@ const why = force ? 'force' : shouldRun(state, examples, now);
 if (!why) process.exit(0);
 
 const missing = entriesToProcess(rows);
-log(`run (${why}): ${missing.length} words to check (example, part of speech, spelling)`);
+log(`run (${why}): ${missing.length} words to check (example, part of speech, collocation, spelling)`);
 
 let filled = 0;
 let error;

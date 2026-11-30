@@ -199,3 +199,6 @@ select.input { appearance: auto; }
 .item .check { margin-top: 6px; display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; font-size: 14px; color: var(--hard); background: var(--hard-tint); border-radius: 12px; padding: 8px 10px; }
 .item .check s { color: var(--muted); }
 .item .check .chip { min-height: 30px; padding: 0 10px; font-size: 13px; }
+.flash .colloc { display: inline-flex; flex-direction: column; align-items: center; gap: 2px; background: var(--accent-tint); color: var(--accent-ink); border-radius: 14px; padding: 8px 14px; }
+.flash .colloc b { font-family: var(--serif); font-size: 19px; }
+.flash .colloc span { font-size: 13px; }

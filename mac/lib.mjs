@@ -20,8 +20,10 @@ export const SCHEMA = {
           pos: { type: 'string', enum: POS },
           wordFix: { type: 'string' },
           meaningFix: { type: 'string' },
+          collocation: { type: 'string' },
+          collocationKo: { type: 'string' },
         },
-        required: ['id', 'example', 'exampleKo', 'pos', 'wordFix', 'meaningFix'],
+        required: ['id', 'example', 'exampleKo', 'pos', 'wordFix', 'meaningFix', 'collocation', 'collocationKo'],
       },
     },
   },
@@ -48,14 +50,14 @@ export function shouldRun(state, examples, now, dailyHour = 12) {
 }
 
 /**
- * Live entries that need work, in the order they were added: no example, no part of speech,
+ * Live entries that need work, in the order they were added: no example, no part of speech, no collocation,
  * or a word/meaning that hasn't been spell-checked in its current form.
  */
 export function entriesToProcess(rows) {
   return rows
     .filter((r) => r.kind === 'entry' && r.data)
     .map((r) => r.data)
-    .filter((e) => !String(e.example ?? '').trim() || !e.pos || e.checkedFor !== checkKey(e))
+    .filter((e) => !String(e.example ?? '').trim() || !e.pos || !e.collocation || e.checkedFor !== checkKey(e))
     .sort((a, b) => (a.createdAt ?? 0) - (b.createdAt ?? 0));
 }
 /** Kept for older callers: entries with no example. */
@@ -81,6 +83,8 @@ export function buildPrompt(batch) {
     '- meaningFix: if the Korean "meaning" has a typo or spelling mistake (맞춤법, e.g. "수수로" for "수수료", "몇일"), the corrected Korean with the same sense and the same comma-separated parts; otherwise "". Never add, remove or reword meanings, and do not judge whether the meaning is the best translation.',
     '- example: if the item already has an example, return it unchanged. Otherwise write ONE natural English sentence in TOEIC style (Part 5/7: offices, hiring, sales, shipping, finance, events, customer service), using the (corrected) word in the learner\'s first meaning, 10 to 22 words.',
     '- exampleKo: a natural Korean translation of the example.',
+    '- collocation: the most common short TOEIC chunk (2 to 4 words) that uses the (corrected) word in the learner\'s first meaning, the way Korean TOEIC books teach word pairs: e.g. address (해결하다) -> "address a problem", commission (수수료) -> "earn a commission", agenda (안건) -> "on the agenda". If the word is already a phrase, give a typical chunk using it (take over -> "take over a company").',
+    '- collocationKo: a short Korean gloss of the collocation (e.g. "문제를 해결하다").',
     'Return every id exactly once. Output only the JSON object.',
     '',
     'Items:',
@@ -123,9 +127,15 @@ export function filledRows(batch, items, now) {
     const check = {};
     if (wordFix && wordFix.toLowerCase() !== String(e.word).trim().toLowerCase()) check.word = wordFix;
     if (meaningFix && meaningFix !== String(e.meaning).trim()) check.meaning = meaningFix;
+    const collocation = e.collocation || String(it.collocation ?? '').trim();
+    const collocationKo = e.collocation ? e.collocationKo : String(it.collocationKo ?? '').trim();
     const data = { ...e, example, exampleKo, pos, checkedFor: checkKey(e), updatedAt: now };
-    if (Object.keys(check).length) data.check = check;
-    else delete data.check;
+    if (collocation) Object.assign(data, { collocation, collocationKo });
+    // a word already checked as written keeps the learner's earlier decision (accepted or dismissed)
+    if (e.checkedFor !== checkKey(e)) {
+      if (Object.keys(check).length) data.check = check;
+      else delete data.check;
+    }
     out.push({ kind: 'entry', id: e.id, data, updated_at: now });
   }
   return out;

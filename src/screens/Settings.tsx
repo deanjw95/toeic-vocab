@@ -96,7 +96,7 @@ function ExamplesSection() {
     <section className="card" style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
       <h2 className="h2">예문·품사·철자 (Mac)</h2>
       <span className="note">
-        아직 안 본 단어 {missing}개. Mac의 Claude Code가 내가 쓴 뜻에 맞춰 토익 예문과 해석, 품사를 채우고 영단어와 뜻의 철자를 검사해요. 철자가 이상하면 단어장에 고칠지 물어봐요.
+        아직 안 본 단어 {missing}개. Mac의 Claude Code가 내가 쓴 뜻에 맞춰 토익 예문과 해석, 품사, 짝꿍 표현(address a problem처럼)을 채우고 영단어와 뜻의 철자를 검사해요. 철자가 이상하면 단어장에 고칠지 물어봐요.
         매일 12:00에 자동으로 하고, 아래 버튼을 누르면 몇 분 안에 해요. Mac이 켜져 있을 때만 동작해요.
       </span>
       {!syncStatus.on ? (

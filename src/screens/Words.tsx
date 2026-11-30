@@ -66,6 +66,7 @@ export default function Words({ go, initialFilter = 'all' }: { go: Go; initialFi
               <div className="grow">
                 <div className="w">{e.word} <span className="en muted" style={{ fontStyle: 'italic', fontWeight: 400, fontSize: 15 }}>{e.pos}</span></div>
                 <div className="m">{e.meaning}{e.encounters ? <span className="small" style={{ color: 'var(--hard)', marginLeft: 6 }}>또 만남 {e.encounters}</span> : null}</div>
+                {e.collocation && <div className="small muted"><span className="en">{e.collocation}</span>{e.collocationKo ? ` · ${e.collocationKo}` : ''}</div>}
                 {e.check && <CheckRow e={e} onFix={(patch) => updateEntry(e.id, patch)} />}
               </div>
               {tag}

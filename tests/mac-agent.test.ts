@@ -61,8 +61,17 @@ describe('mac example agent', () => {
     expect(m.data.check).toEqual({ meaning: '수수료' }); // case-only word change ignored
   });
 
+  it('adds a collocation and keeps an earlier dismissed spelling decision', () => {
+    const e = { id: 'a', word: 'adress', meaning: '해결하다', pos: 'v.', example: 'x', exampleKo: 'y', checkedFor: 'adress|해결하다' };
+    const [row] = filledRows([e], [{ id: 'a', example: 'z', exampleKo: 'z', pos: 'v.', wordFix: 'address', meaningFix: '', collocation: 'address a problem', collocationKo: '문제를 해결하다' }], 7);
+    expect(row.data).toMatchObject({ collocation: 'address a problem', collocationKo: '문제를 해결하다', example: 'x' });
+    expect(row.data.check).toBeUndefined(); // learner already chose to keep "adress"
+    expect(entriesToProcess(latestRows([{ kind: 'entry', id: 'a', data: e }])).length).toBe(1);
+    expect(entriesToProcess(latestRows([{ kind: 'entry', id: 'a', data: row.data }])).length).toBe(0);
+  });
+
   it('picks words without example, part of speech or a current spelling check', () => {
-    const ok = { id: 'ok', word: 'bid', meaning: '입찰', pos: 'n.', example: 'x', checkedFor: 'bid|입찰', createdAt: 1 };
+    const ok = { id: 'ok', word: 'bid', meaning: '입찰', pos: 'n.', example: 'x', collocation: 'submit a bid', checkedFor: 'bid|입찰', createdAt: 1 };
     const rows = latestRows([
       { kind: 'entry', id: 'ok', data: ok },
       { kind: 'entry', id: 'nopos', data: { ...ok, id: 'nopos', pos: '', createdAt: 2 } },

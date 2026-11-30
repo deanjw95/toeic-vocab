@@ -91,5 +91,5 @@ export function mergeSameWords<T extends Mergeable>(entries: T[], now: number) {
 export const checkKey = (e: { word: string; meaning: string }) => `${e.word.trim()}|${e.meaning.trim()}`;
 
 /** Words the Mac agent still has to look at: no example, no part of speech, or not spell-checked as written. */
-export const needsAgent = (e: { word: string; meaning: string; pos?: string; example?: string; checkedFor?: string }) =>
-  !e.example?.trim() || !e.pos || e.checkedFor !== checkKey(e);
+export const needsAgent = (e: { word: string; meaning: string; pos?: string; example?: string; collocation?: string; checkedFor?: string }) =>
+  !e.example?.trim() || !e.pos || !e.collocation || e.checkedFor !== checkKey(e);

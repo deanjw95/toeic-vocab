@@ -15,6 +15,9 @@ export interface Entry {
   encounters?: number;
   /** "word|meaning" as last checked by the Mac agent; a different value means check again. */
   checkedFor?: string;
+  /** Common TOEIC word pair for the learner's meaning, e.g. "address a problem" / "문제를 해결하다". */
+  collocation?: string;
+  collocationKo?: string;
   /** Spelling suggestions from the Mac agent, waiting for the learner to accept or dismiss. */
   check?: { word?: string; meaning?: string };
   createdAt: number;
