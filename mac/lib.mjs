@@ -127,8 +127,10 @@ export function filledRows(batch, items, now) {
     const check = {};
     if (wordFix && wordFix.toLowerCase() !== String(e.word).trim().toLowerCase()) check.word = wordFix;
     if (meaningFix && meaningFix !== String(e.meaning).trim()) check.meaning = meaningFix;
-    const collocation = e.collocation || String(it.collocation ?? '').trim();
-    const collocationKo = e.collocation ? e.collocationKo : String(it.collocationKo ?? '').trim();
+    // a changed word or meaning gets a fresh pair; otherwise keep the one already made
+    const keepPair = !!e.collocation && e.checkedFor === checkKey(e);
+    const collocation = keepPair ? e.collocation : String(it.collocation ?? '').trim() || e.collocation;
+    const collocationKo = keepPair ? e.collocationKo : String(it.collocationKo ?? '').trim() || e.collocationKo;
     const data = { ...e, example, exampleKo, pos, checkedFor: checkKey(e), updatedAt: now };
     if (collocation) Object.assign(data, { collocation, collocationKo });
     // a word already checked as written keeps the learner's earlier decision (accepted or dismissed)

@@ -68,6 +68,9 @@ describe('mac example agent', () => {
     expect(row.data.check).toBeUndefined(); // learner already chose to keep "adress"
     expect(entriesToProcess(latestRows([{ kind: 'entry', id: 'a', data: e }])).length).toBe(1);
     expect(entriesToProcess(latestRows([{ kind: 'entry', id: 'a', data: row.data }])).length).toBe(0);
+    const edited = { ...row.data, meaning: '연설하다' };
+    const [again] = filledRows([edited], [{ id: 'a', example: '', exampleKo: '', pos: 'v.', wordFix: '', meaningFix: '', collocation: 'address the audience', collocationKo: '청중에게 연설하다' }], 8);
+    expect(again.data.collocation).toBe('address the audience');
   });
 
   it('picks words without example, part of speech or a current spelling check', () => {
