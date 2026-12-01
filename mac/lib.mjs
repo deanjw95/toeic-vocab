@@ -78,12 +78,13 @@ export function buildPrompt(batch) {
   return [
     'You help a Korean learner preparing for the TOEIC. The learner typed each English word and its Korean meaning by hand.',
     'For each item return:',
-    `- pos: the part of speech of the word in the learner's meaning, one of ${POS.join(' ')} (phr. for multi-word phrases and idioms). If several meanings are listed, use the first.`,
+    `- pos: the part of speech of the word in the learner's meaning, one of ${POS.join(' ')} (phr. for multi-word phrases and idioms).`,
     '- wordFix: if "word" is misspelled (not a real English word or phrase, e.g. "recieve", "acomodate"), the correct spelling; otherwise "". Do not change correct words, British spellings, plurals or other forms the learner chose.',
-    '- meaningFix: if the Korean "meaning" has a typo or spelling mistake (맞춤법, e.g. "수수로" for "수수료", "몇일"), the corrected Korean with the same sense and the same comma-separated parts; otherwise "". Never add, remove or reword meanings, and do not judge whether the meaning is the best translation.',
-    '- example: if the item already has an example, return it unchanged. Otherwise write ONE natural English sentence in TOEIC style (Part 5/7: offices, hiring, sales, shipping, finance, events, customer service), using the (corrected) word in the learner\'s first meaning, 10 to 22 words.',
+    '- meaningFix: if the Korean "meaning" has a real typo or spelling mistake (맞춤법, e.g. "수수로" for "수수료", "몇일"), the corrected Korean with the same sense; otherwise "". Spacing alone (띄어쓰기) is not a mistake. Never add, remove or reword meanings, and do not judge whether the meaning is the best translation.',
+    'The same English word can appear several times with different meanings: each item is one meaning, so make its example and collocation clearly about that meaning.',
+    '- example: if the item already has an example, return it unchanged. Otherwise write ONE natural English sentence in TOEIC style (Part 5/7: offices, hiring, sales, shipping, finance, events, customer service), using the (corrected) word in the learner\'s meaning, 10 to 22 words.',
     '- exampleKo: a natural Korean translation of the example.',
-    '- collocation: the most common short TOEIC chunk (2 to 4 words) that uses the (corrected) word in the learner\'s first meaning, the way Korean TOEIC books teach word pairs: e.g. address (해결하다) -> "address a problem", commission (수수료) -> "earn a commission", agenda (안건) -> "on the agenda". If the word is already a phrase, give a typical chunk using it (take over -> "take over a company").',
+    '- collocation: the most common short TOEIC chunk (2 to 4 words) that uses the (corrected) word in the learner\'s meaning, the way Korean TOEIC books teach word pairs: e.g. address (해결하다) -> "address a problem", commission (수수료) -> "earn a commission", agenda (안건) -> "on the agenda". If the word is already a phrase, give a typical chunk using it (take over -> "take over a company").',
     '- collocationKo: a short Korean gloss of the collocation (e.g. "문제를 해결하다").',
     'Return every id exactly once. Output only the JSON object.',
     '',
@@ -139,6 +140,26 @@ export function filledRows(batch, items, now) {
       else delete data.check;
     }
     out.push({ kind: 'entry', id: e.id, data, updated_at: now });
+  }
+  return out;
+}
+
+/**
+ * One card per meaning: the same split the app does on load (src/lib/words.ts splitEntries),
+ * with the same stable ids, so whichever side runs first the records match.
+ */
+export const splitMeanings = (m) => [...new Set(String(m ?? '').split(/\s*[,;]\s*/).map((x) => x.trim()).filter(Boolean))];
+export function splitEntries(entries) {
+  const out = [];
+  for (const e of entries) {
+    const ms = splitMeanings(e.meaning);
+    if (ms.length < 2) continue;
+    const { check: _c, ...base } = e;
+    out.push({ ...base, meaning: ms[0], pos: String(e.pos ?? '').includes('/') ? '' : e.pos, updatedAt: e.updatedAt + 1 });
+    ms.slice(1).forEach((m, i) => {
+      const { exampleKo: _k, collocation: _co, collocationKo: _ck, checkedFor: _cf, ...rest } = base;
+      out.push({ ...rest, id: `${e.id}~${i + 2}`, meaning: m, pos: '', example: '', encounters: 0, createdAt: e.createdAt + i + 1, updatedAt: e.updatedAt + 1 });
+    });
   }
   return out;
 }

@@ -87,3 +87,14 @@ describe('mac example agent', () => {
     expect(appCheckKey(ok)).toBe(checkKey(ok));
   });
 });
+
+describe('mac agent split', () => {
+  it('splits like the app, with the same ids', async () => {
+    // @ts-expect-error plain JS module
+    const lib = await import('../mac/lib.mjs');
+    const app = await import('../src/lib/words');
+    const e = { id: 'u:1', word: 'associate', pos: 'n. / v.', meaning: '동료, 연관 짓다', example: 'x', exampleKo: 'y', collocation: 'c', checkedFor: 'k', check: { meaning: 'z' }, createdAt: 10, updatedAt: 20 };
+    const strip = (l: Record<string, unknown>[]) => l.map((x) => JSON.parse(JSON.stringify(x)));
+    expect(strip(lib.splitEntries([e]))).toEqual(strip(app.splitEntries([e])));
+  });
+});

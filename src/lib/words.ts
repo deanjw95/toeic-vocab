@@ -93,3 +93,30 @@ export const checkKey = (e: { word: string; meaning: string }) => `${e.word.trim
 /** Words the Mac agent still has to look at: no example, no part of speech, or not spell-checked as written. */
 export const needsAgent = (e: { word: string; meaning: string; pos?: string; example?: string; collocation?: string; checkedFor?: string }) =>
   !e.example?.trim() || !e.pos || !e.collocation || e.checkedFor !== checkKey(e);
+
+/** "수수료, 위원회" → ["수수료", "위원회"]: one card per meaning. */
+export const splitMeanings = (m: string) => [...new Set(m.split(/\s*[,;]\s*/).map((x) => x.trim()).filter(Boolean))];
+
+interface Splittable { id: string; pos: string; meaning: string; example: string; exampleKo?: string; createdAt: number; updatedAt: number; encounters?: number; collocation?: string; collocationKo?: string; check?: unknown; checkedFor?: string }
+
+/**
+ * Splits entries that hold several meanings into one entry per meaning. The first meaning keeps
+ * the id (and so its card, logs and example); the others get stable ids `${id}~${n}` so every
+ * device that runs this produces the same records. Timestamps stay close to the original so
+ * anything newer from another device (e.g. examples the Mac filled) wins on sync.
+ */
+export function splitEntries<T extends Splittable>(entries: T[]) {
+  const out: T[] = [];
+  for (const e of entries) {
+    const ms = splitMeanings(e.meaning);
+    if (ms.length < 2) continue;
+    const pos = e.pos.includes('/') ? '' : e.pos;
+    out.push({ ...e, meaning: ms[0], pos, check: undefined, updatedAt: e.updatedAt + 1 });
+    ms.slice(1).forEach((m, i) => out.push({
+      ...e, id: `${e.id}~${i + 2}`, meaning: m, pos: '', example: '', exampleKo: undefined, encounters: 0,
+      collocation: undefined, collocationKo: undefined, check: undefined, checkedFor: undefined,
+      createdAt: e.createdAt + i + 1, updatedAt: e.updatedAt + 1,
+    }));
+  }
+  return out;
+}

@@ -130,16 +130,16 @@ export default function Study({ go, entries, title }: { go: Go; entries: Entry[]
           {dx > 30 && <span className="swipe-tag right">알맞음</span>}
           <span className="word">{cur.word}</span>
           {cur.pos && <span className="pos">{cur.pos}</span>}
+          {cur.collocation && (
+            <span className="colloc">
+              <b className="en">{cur.collocation}</b>
+              {back && cur.collocationKo && <span>{cur.collocationKo}</span>}
+            </span>
+          )}
           {back ? (
             <>
               <span className="rule" />
               <span className="meaning">{cur.meaning}</span>
-              {cur.collocation && (
-                <span className="colloc">
-                  <b className="en">{cur.collocation}</b>
-                  {cur.collocationKo && <span>{cur.collocationKo}</span>}
-                </span>
-              )}
               {cur.example && (
                 <span className="ex">
                   <Highlight text={cur.example} find={found} />{' '}

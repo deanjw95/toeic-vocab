@@ -1,13 +1,14 @@
 import { useState, type ChangeEvent } from 'react';
 import type { Go } from '../App';
 import { useVocab } from '../lib/store';
-import { checkDuplicate, mergeMeaning, mergePos, noKorean, onlyEnglishWord, onlyKorean, POS } from '../lib/words';
+import { compareMeaning, noKorean, onlyEnglishWord, onlyKorean, POS, splitMeanings } from '../lib/words';
 import { Icon } from '../ui';
 
 /** Words are entered by hand: the meaning the learner wrote down sticks better. Examples are optional;
- *  missing ones are filled later by the Mac example agent (see mac/README). */
+ *  missing ones are filled later by the Mac example agent (see mac/README). Each meaning is its own card:
+ *  "수수료, 위원회" saves two cards, and a meaning already saved for the word counts as met again. */
 export default function AddWord({ go }: { go: Go }) {
-  const { entries, cards, addEntries, updateEntry, reencounter, syncStatus } = useVocab();
+  const { entries, cards, addEntries, reencounter, syncStatus } = useVocab();
   const [word, setWord] = useState('');
   const [pos, setPos] = useState('');
   const [meaning, setMeaning] = useState('');
@@ -26,11 +27,16 @@ export default function AddWord({ go }: { go: Go }) {
       else if (hint?.field === field) setHint(null);
     };
 
-  const dup = checkDuplicate(entries, word, meaning);
-  const existing = dup.matches[0]; // one card per word, so at most one
-  // new: brand-new word · known: meaning already on the card (forgot it) · add: new meaning for a saved word
-  const mode = !existing ? 'new' : !meaning.trim() || dup.kind === 'same' || dup.kind === 'similar' ? 'known' : 'add';
-  const canSave = !!word.trim() && (mode === 'known' || !!meaning.trim());
+  const w0 = word.trim().toLowerCase();
+  const existing = w0 ? entries.filter((e) => e.word.trim().toLowerCase() === w0) : [];
+  const parts = splitMeanings(meaning);
+  // which saved cards the typed meanings hit (forgot them), and which meanings are new cards
+  const known = existing.filter((e) => parts.some((p) => compareMeaning(e.meaning, p) !== 'different'));
+  const newParts = parts.filter((p) => !existing.some((e) => compareMeaning(e.meaning, p) !== 'different'));
+  const onlyWord = !parts.length && existing.length > 0;
+  const mode = !existing.length ? 'new' : onlyWord ? (existing.length === 1 ? 'known' : 'pick') : !newParts.length ? 'known' : known.length ? 'mixed' : 'add';
+  const knownTargets = onlyWord && existing.length === 1 ? existing : known;
+  const canSave = !!word.trim() && mode !== 'pick' && (mode === 'known' || newParts.length > 0);
 
   const reset = (msg: string) => {
     setSaved(msg);
@@ -41,22 +47,17 @@ export default function AddWord({ go }: { go: Go }) {
   const save = async () => {
     if (!canSave) return;
     const w = word.trim().replace(/\s+/g, ' ');
-    if (mode === 'new') {
-      await addEntries([{ word: w, pos, meaning: meaning.trim(), example: example.trim(), day: 0, source: 'user' }]);
-      reset(`${w} (${meaning.trim()})를 저장했어요.${example.trim() ? '' : ' 예문은 Mac에서 채워져요.'}`);
-    } else if (mode === 'known') {
-      const studied = cards.has(existing.id);
-      await reencounter(existing.id);
-      reset(`${existing.word}: 또 만난 횟수 ${(existing.encounters ?? 0) + 1}번.${studied ? ' 복습 카드로 다시 넣었어요.' : ''}`);
-    } else {
-      const m = mergeMeaning(existing.meaning, meaning);
-      await updateEntry(existing.id, {
-        meaning: m,
-        pos: mergePos(existing.pos, pos),
-        ...(example.trim() && !existing.example?.trim() ? { example: example.trim(), exampleKo: undefined } : {}),
-      });
-      reset(`${existing.word} 카드에 뜻을 더했어요: ${m}`);
+    const msgs: string[] = [];
+    if (newParts.length) {
+      await addEntries(newParts.map((m, i) => ({ word: w, pos: i === 0 ? pos : '', meaning: m, example: i === 0 ? example.trim() : '', day: 0, source: 'user' as const })));
+      msgs.push(`${w} (${newParts.join(', ')}) 카드${newParts.length > 1 ? ` ${newParts.length}장` : ''}을 만들었어요.`);
     }
+    for (const e of knownTargets) {
+      await reencounter(e.id);
+      msgs.push(`${e.word} (${e.meaning}): 또 만난 횟수 ${(e.encounters ?? 0) + 1}번${cards.has(e.id) ? ', 복습 카드로 다시 넣었어요' : ''}.`);
+    }
+    if (newParts.length && !example.trim()) msgs.push('예문은 Mac에서 채워져요.');
+    reset(msgs.join(' '));
   };
 
   return (
@@ -86,15 +87,19 @@ export default function AddWord({ go }: { go: Go }) {
           <input id="meaning" lang="ko" className="input" value={meaning} onChange={filtered('meaning', onlyKorean, setMeaning, '뜻 칸에는 한국어만 들어가요. 키보드를 한글로 바꿔 주세요.')}
             autoComplete="off" placeholder="예: 수수료" />
           {hint?.field === 'meaning' && <span className="note" style={{ color: 'var(--again)' }}>{hint.text}</span>}
-          {mode === 'known' && (
+          {existing.length > 0 && (
             <div className="result" style={{ background: 'var(--hard-tint)', color: 'var(--hard)' }} role="status">
-              <b>이미 있는 단어예요{existing.encounters ? ` · 또 만남 ${existing.encounters}번` : ''}</b>
-              <span>{existing.meaning}. {meaning.trim() ? '같은 뜻이라 ' : ''}저장하면 또 만난 횟수를 올리고 복습 카드로 다시 넣어요.</span>
+              <b>이미 있는 단어예요 · 카드 {existing.length}장</b>
+              <span>저장된 뜻: {existing.map((e) => e.meaning).join(' / ')}</span>
+              <span>
+                {mode === 'pick' ? '어떤 뜻인지 적어 주세요. 저장된 뜻이면 또 만남이 올라가고, 다른 뜻이면 새 카드가 생겨요.'
+                  : mode === 'known' ? '같은 뜻이라 저장하면 또 만난 횟수를 올리고 복습 카드로 다시 넣어요.'
+                  : mode === 'add' ? '다른 뜻이라 이 뜻으로 새 카드를 만들어요.'
+                  : `새 뜻(${newParts.join(', ')})은 새 카드로, 저장된 뜻(${known.map((e) => e.meaning).join(', ')})은 또 만남 +1로 처리해요.`}
+              </span>
             </div>
           )}
-          {mode === 'add' && (
-            <span className="note">이미 있는 뜻: {existing.meaning}. 뜻이 달라서 같은 카드에 뜻을 더해요.</span>
-          )}
+          {mode === 'new' && parts.length > 1 && <span className="note">뜻이 {parts.length}개라 카드 {parts.length}장으로 나눠 저장해요.</span>}
         </div>
 
         <div className="field">
@@ -110,9 +115,9 @@ export default function AddWord({ go }: { go: Go }) {
         </div>
 
         {saved && <div className="result right" role="status"><b>저장했어요</b><span>{saved}</span></div>}
-        <button type="submit" className="btn" disabled={!canSave}>{mode === 'known' ? '또 만남 +1' : mode === 'add' ? '뜻 추가' : '저장'}</button>
+        <button type="submit" className="btn" disabled={!canSave}>{mode === 'known' ? '또 만남 +1' : mode === 'add' ? '새 뜻 카드 추가' : '저장'}</button>
       </form>
-      <p className="note" style={{ margin: 0 }}>한 단어는 카드 하나예요. 다른 뜻을 넣으면 그 카드에 뜻이 더해지고, 이미 있는 뜻을 넣으면 또 만난 횟수가 올라가요.</p>
+      <p className="note" style={{ margin: 0 }}>뜻 하나가 카드 하나예요. 쉼표로 여러 뜻을 적으면 카드가 뜻마다 생기고, 이미 있는 뜻을 넣으면 또 만난 횟수가 올라가요.</p>
     </main>
   );
 }

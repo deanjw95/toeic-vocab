@@ -7,7 +7,7 @@ import { execFile } from 'node:child_process';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { join } from 'node:path';
-import { BATCH, SCHEMA, buildPrompt, entriesToProcess, filledRows, latestRows, localDay, parseClaudeOutput, shouldRun } from './lib.mjs';
+import { BATCH, SCHEMA, buildPrompt, entriesToProcess, filledRows, latestRows, localDay, parseClaudeOutput, shouldRun, splitEntries } from './lib.mjs';
 
 const DIR = join(homedir(), '.toeic-vocab');
 const CONFIG = join(DIR, 'config.json');
@@ -64,6 +64,18 @@ const examples = rows.find((r) => r.kind === 'settings' && r.id === 'examples')?
 const why = force ? 'force' : shouldRun(state, examples, now);
 if (!why) process.exit(0);
 
+// split cards that still hold several meanings (older app versions), and save that first
+const split = splitEntries(rows.filter((r) => r.kind === 'entry' && r.data).map((r) => r.data));
+if (split.length && !dry) {
+  const t = Date.now();
+  await call({ action: 'sync', since: 0x7fffffff, rows: split.map((e) => ({ kind: 'entry', id: e.id, data: { ...e, updatedAt: t }, updated_at: t })) });
+  log(`split ${split.length} cards by meaning`);
+}
+for (const e of split) {
+  const i = rows.findIndex((r) => r.kind === 'entry' && r.id === e.id);
+  const row = { kind: 'entry', id: e.id, data: e, updated_at: e.updatedAt };
+  if (i >= 0) rows[i] = row; else rows.push(row);
+}
 const missing = entriesToProcess(rows);
 log(`run (${why}): ${missing.length} words to check (example, part of speech, collocation, spelling)`);
 

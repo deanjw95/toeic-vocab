@@ -54,3 +54,16 @@ describe('one card per word', () => {
     expect(r.drop).toEqual([{ id: 'b', into: 'a' }, { id: 'c', into: 'a' }]);
   });
 });
+
+describe('one card per meaning', () => {
+  it('splits a multi-meaning entry with stable ids, keeping the first card and example', async () => {
+    const { splitEntries, splitMeanings } = await import('../src/lib/words');
+    expect(splitMeanings('동료, 연관 짓다;  동료')).toEqual(['동료', '연관 짓다']);
+    const e = { id: 'u:1', word: 'associate', pos: 'n. / v.', meaning: '동료, 연관 짓다', example: 'My associate called.', exampleKo: '동료가 전화했다.', encounters: 2, collocation: 'business associate', checkedFor: 'associate|동료, 연관 짓다', createdAt: 10, updatedAt: 20 };
+    const out = splitEntries([e, { ...e, id: 'u:2', meaning: '수수료' }]);
+    expect(out.map((x) => [x.id, x.meaning, x.pos])).toEqual([['u:1', '동료', ''], ['u:1~2', '연관 짓다', '']]);
+    expect(out[0]).toMatchObject({ example: 'My associate called.', encounters: 2, updatedAt: 21 });
+    expect(out[1]).toMatchObject({ example: '', encounters: 0, createdAt: 11, updatedAt: 21 });
+    expect(out[1].collocation).toBeUndefined();
+  });
+});

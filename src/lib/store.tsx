@@ -1,7 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import * as store from './db';
 import * as sync from './sync';
-import { mergeSameWords } from './words';
+import { splitEntries } from './words';
 import { gradeCard, LEECH_LAPSES, MASTERED_DAYS, startOfDay } from './srs';
 import { DEFAULT_SETTINGS, type CardRecord, type ExamplesStatus, type Entry, type Grade, type ReviewLogRecord, type Settings } from './types';
 
@@ -89,32 +89,15 @@ export function VocabProvider({ children }: { children: ReactNode }) {
       await store.setKv('seeded', true);
       d = await store.loadAll();
     }
-    // One card per word: fold duplicates saved by earlier versions into the oldest entry.
-    if (!(await store.getKv<boolean>('mergedWords'))) {
-      const { keep, drop } = mergeSameWords(d.entries, Date.now());
-      if (drop.length) {
-        const into = new Map(drop.map((x) => [x.id, x.into]));
-        const cards = new Map(d.cards.map((c) => [c.id, c]));
-        const movedCards: CardRecord[] = [];
-        for (const k of keep) {
-          if (cards.has(k.id)) continue;
-          const best = drop.filter((x) => x.into === k.id && cards.has(x.id)).map((x) => cards.get(x.id)!).sort((a, b) => b.reps - a.reps)[0];
-          if (best) movedCards.push({ ...best, id: k.id, updatedAt: Date.now() });
-        }
-        const movedLogs = d.logs.filter((l) => into.has(l.entryId)).map((l) => ({ ...l, entryId: into.get(l.entryId)! }));
-        const dropIds = drop.map((x) => x.id);
-        await store.removeMany(dropIds, dropIds.filter((id) => cards.has(id)), []);
-        await store.putEntries(keep);
-        for (const c of movedCards) await store.putCard(c);
-        for (const l of movedLogs) await store.addLog(l);
-        await Promise.all([
-          sync.mark('entry', [...dropIds, ...keep.map((k) => k.id)]),
-          sync.mark('card', [...dropIds, ...movedCards.map((c) => c.id)]),
-          sync.mark('log', movedLogs.map((l) => l.id)),
-        ]);
+    // One card per meaning (2026-12): split "수수료, 위원회" into two entries.
+    if (!(await store.getKv<boolean>('splitMeanings'))) {
+      const split = splitEntries(d.entries);
+      if (split.length) {
+        await store.putEntries(split);
+        await sync.mark('entry', split.map((e) => e.id));
         d = await store.loadAll();
       }
-      await store.setKv('mergedWords', true);
+      await store.setKv('splitMeanings', true);
     }
     const list = d.entries;
     setEntries(list.sort((a, b) => a.createdAt - b.createdAt));

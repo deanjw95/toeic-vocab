@@ -122,6 +122,7 @@ function Choice({ q, pool, onDone, onNext }: { q: Entry; pool: Entry[]; onDone: 
         <span className="small muted">알맞은 뜻을 고르세요</span>
         <span className="qword">{q.word}</span>
         {q.pos && <span className="en muted" style={{ fontStyle: 'italic', fontSize: 18 }}>{q.pos}</span>}
+        {q.collocation && <span className="en" style={{ fontFamily: 'var(--serif)', fontSize: 18, color: 'var(--accent-ink)' }}>{q.collocation}</span>}
         <button className="icon-btn" style={{ background: 'var(--accent-tint)', color: 'var(--accent-ink)', borderRadius: 999 }} aria-label="발음 듣기" onClick={() => speak(q.word)}>
           <Icon name="sound" />
         </button>
