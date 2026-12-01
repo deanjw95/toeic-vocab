@@ -149,6 +149,19 @@ export default function Study({ go, entries, title }: { go: Go; entries: Entry[]
                 </span>
               )}
               {cur.exampleKo && <span className="ko">{cur.exampleKo}</span>}
+              {!!cur.related?.length && (
+                <span className="related">
+                  {(['form', 'synonym'] as const).map((k) => {
+                    const l = cur.related!.filter((r) => r.kind === k);
+                    return l.length ? (
+                      <span key={k} className="rel-row">
+                        <span className="rel-k">{k === 'form' ? '같은 뿌리' : '바꿔 쓰는 말'}</span>
+                        {l.map((r) => <span key={r.word}><b className="en">{r.word}</b> <i className="en">{r.pos}</i> {r.meaning}</span>)}
+                      </span>
+                    ) : null;
+                  })}
+                </span>
+              )}
             </>
           ) : (
             <span className="hint">탭해서 뜻 보기</span>

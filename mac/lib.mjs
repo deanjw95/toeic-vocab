@@ -4,6 +4,8 @@ export const BATCH = 25;
 export const POS = ['n.', 'v.', 'adj.', 'adv.', 'prep.', 'conj.', 'phr.'];
 /** Bump to regenerate every collocation with the current prompt. 2: complete chunks with a real object. */
 export const COLLOC_V = 2;
+/** Bump to remake every related-word list. */
+export const RELATED_V = 1;
 
 /** What the last check looked at; a changed word or meaning is checked again. */
 export const checkKey = (e) => `${String(e.word ?? '').trim()}|${String(e.meaning ?? '').trim()}`;
@@ -24,8 +26,16 @@ export const SCHEMA = {
           meaningFix: { type: 'string' },
           collocation: { type: 'string' },
           collocationKo: { type: 'string' },
+          related: {
+            type: 'array',
+            items: {
+              type: 'object',
+              properties: { word: { type: 'string' }, pos: { type: 'string' }, meaning: { type: 'string' }, kind: { type: 'string', enum: ['form', 'synonym'] } },
+              required: ['word', 'pos', 'meaning', 'kind'],
+            },
+          },
         },
-        required: ['id', 'example', 'exampleKo', 'pos', 'wordFix', 'meaningFix', 'collocation', 'collocationKo'],
+        required: ['id', 'example', 'exampleKo', 'pos', 'wordFix', 'meaningFix', 'collocation', 'collocationKo', 'related'],
       },
     },
   },
@@ -59,7 +69,7 @@ export function entriesToProcess(rows) {
   return rows
     .filter((r) => r.kind === 'entry' && r.data)
     .map((r) => r.data)
-    .filter((e) => !String(e.example ?? '').trim() || !e.pos || !e.collocation || e.collocationV !== COLLOC_V || e.checkedFor !== checkKey(e))
+    .filter((e) => !String(e.example ?? '').trim() || !e.pos || !e.collocation || e.collocationV !== COLLOC_V || e.relatedV !== RELATED_V || e.checkedFor !== checkKey(e))
     .sort((a, b) => (a.createdAt ?? 0) - (b.createdAt ?? 0));
 }
 /** Kept for older callers: entries with no example. */
@@ -87,6 +97,7 @@ export function buildPrompt(batch) {
     '- example: if the item already has an example, return it unchanged. Otherwise write ONE natural English sentence in TOEIC style (Part 5/7: offices, hiring, sales, shipping, finance, events, customer service), using the (corrected) word in the learner\'s meaning, 10 to 22 words.',
     '- exampleKo: a natural Korean translation of the example.',
     '- collocation: the most common TOEIC chunk (2 to 5 words) for the (corrected) word in the learner\'s meaning, the way Korean TOEIC books teach word pairs. It must be a COMPLETE phrase with a concrete everyday business word filled in: never end on a preposition and never use placeholders like ~, A, B, sth, sb, someone, to do. Good: address (해결하다) -> "address a problem", commission (수수료) -> "earn a commission", instrumental (중요한) -> "instrumental in the merger", associate (연관 짓다) -> "associate the brand with quality", intend (의도하다) -> "intend to expand", on the agenda. Bad: "be instrumental in", "associate A with B", "intend to do". If the word is already a phrase, give a typical chunk using it (take over -> "take over a company").',
+    '- related: words a TOEIC learner should learn together with this one, at most 4 in total. kind "form": up to 2 other parts of speech from the same word family that appear on the TOEIC (e.g. estimate -> estimation n., estimated adj.; efficient -> efficiency n., efficiently adv.). kind "synonym": up to 2 words that TOEIC Part 7 uses to paraphrase it in this meaning (e.g. estimate (견적) -> quote n., quotation n.; commence -> begin v.). Give each word with its pos (n. v. adj. adv. prep. conj. phr.) and a short Korean meaning. Skip a kind when there is nothing useful; never repeat the word itself.',
     '- collocationKo: a short natural Korean gloss of exactly that collocation (e.g. "문제를 해결하다", "합병에 중요한 역할을 한").',
     'Return every id exactly once. Output only the JSON object.',
     '',
@@ -136,6 +147,16 @@ export function filledRows(batch, items, now) {
     const collocationKo = keepPair ? e.collocationKo : String(it.collocationKo ?? '').trim() || e.collocationKo;
     const data = { ...e, example, exampleKo, pos, checkedFor: checkKey(e), updatedAt: now };
     if (collocation) Object.assign(data, { collocation, collocationKo, collocationV: keepPair ? e.collocationV : COLLOC_V });
+    const keepRelated = Array.isArray(e.related) && e.relatedV === RELATED_V && e.checkedFor === checkKey(e);
+    if (!keepRelated) {
+      const self = String(e.word).trim().toLowerCase();
+      const seen = new Set([self]);
+      data.related = (Array.isArray(it.related) ? it.related : [])
+        .map((r) => ({ word: String(r?.word ?? '').trim(), pos: POS.includes(r?.pos) ? r.pos : '', meaning: String(r?.meaning ?? '').trim(), kind: r?.kind === 'synonym' ? 'synonym' : 'form' }))
+        .filter((r) => r.word && r.meaning && !seen.has(r.word.toLowerCase()) && seen.add(r.word.toLowerCase()))
+        .slice(0, 4);
+      data.relatedV = RELATED_V;
+    }
     // a word already checked as written keeps the learner's earlier decision (accepted or dismissed)
     if (e.checkedFor !== checkKey(e)) {
       if (Object.keys(check).length) data.check = check;

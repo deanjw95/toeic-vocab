@@ -74,7 +74,7 @@ describe('mac example agent', () => {
   });
 
   it('picks words without example, part of speech or a current spelling check', () => {
-    const ok = { id: 'ok', word: 'bid', meaning: '입찰', pos: 'n.', example: 'x', collocation: 'submit a bid', collocationV: 2, checkedFor: 'bid|입찰', createdAt: 1 };
+    const ok = { id: 'ok', word: 'bid', meaning: '입찰', pos: 'n.', example: 'x', collocation: 'submit a bid', collocationV: 2, related: [], relatedV: 1, checkedFor: 'bid|입찰', createdAt: 1 };
     const rows = latestRows([
       { kind: 'entry', id: 'ok', data: ok },
       { kind: 'entry', id: 'nopos', data: { ...ok, id: 'nopos', pos: '', createdAt: 2 } },
@@ -86,6 +86,14 @@ describe('mac example agent', () => {
     expect(needsAgent({ ...ok, meaning: '입찰하다' })).toBe(true);
     expect(appCheckKey(ok)).toBe(checkKey(ok));
     expect(needsAgent({ ...ok, collocationV: 1 })).toBe(true); // old-style pair gets remade
+    expect(needsAgent({ ...ok, relatedV: undefined })).toBe(true);
+    const [r] = filledRows([{ ...ok, example: 'x' }], [{ id: 'ok', example: '', exampleKo: '', pos: 'n.', wordFix: '', meaningFix: '', collocation: 'c', collocationKo: 'k',
+      related: [{ word: 'bidder', pos: 'n.', meaning: '입찰자', kind: 'form' }, { word: 'Bid', pos: 'v.', meaning: '자기 자신', kind: 'form' }, { word: 'offer', pos: 'n.', meaning: '제안', kind: 'synonym' }] }], 9);
+    expect(r.data.related).toEqual([]); // already made with this version: kept
+    const [r2] = filledRows([{ ...ok, relatedV: 0 }], [{ id: 'ok', example: '', exampleKo: '', pos: 'n.', wordFix: '', meaningFix: '', collocation: 'c', collocationKo: 'k',
+      related: [{ word: 'bidder', pos: 'n.', meaning: '입찰자', kind: 'form' }, { word: 'Bid', pos: 'v.', meaning: '자기 자신', kind: 'form' }, { word: 'offer', pos: 'n.', meaning: '제안', kind: 'synonym' }] }], 9);
+    expect(r2.data.related.map((x: { word: string }) => x.word)).toEqual(['bidder', 'offer']);
+    expect(r2.data.relatedV).toBe(1);
   });
 });
 

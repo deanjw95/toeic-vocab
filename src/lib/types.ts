@@ -20,6 +20,9 @@ export interface Entry {
   collocationKo?: string;
   /** Prompt version the collocation was made with (see COLLOC_V). */
   collocationV?: number;
+  /** Same word family (form) and Part 7 paraphrases (synonym), from the Mac agent. */
+  related?: { word: string; pos: string; meaning: string; kind: 'form' | 'synonym' }[];
+  relatedV?: number;
   /** Spelling suggestions from the Mac agent, waiting for the learner to accept or dismiss. */
   check?: { word?: string; meaning?: string };
   createdAt: number;
