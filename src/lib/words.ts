@@ -91,8 +91,10 @@ export function mergeSameWords<T extends Mergeable>(entries: T[], now: number) {
 export const checkKey = (e: { word: string; meaning: string }) => `${e.word.trim()}|${e.meaning.trim()}`;
 
 /** Words the Mac agent still has to look at: no example, no part of speech, or not spell-checked as written. */
-export const needsAgent = (e: { word: string; meaning: string; pos?: string; example?: string; collocation?: string; checkedFor?: string }) =>
-  !e.example?.trim() || !e.pos || !e.collocation || e.checkedFor !== checkKey(e);
+/** Same as COLLOC_V in mac/lib.mjs. */
+export const COLLOC_V = 2;
+export const needsAgent = (e: { word: string; meaning: string; pos?: string; example?: string; collocation?: string; collocationV?: number; checkedFor?: string }) =>
+  !e.example?.trim() || !e.pos || !e.collocation || e.collocationV !== COLLOC_V || e.checkedFor !== checkKey(e);
 
 /** "수수료, 위원회" → ["수수료", "위원회"]: one card per meaning. */
 export const splitMeanings = (m: string) => [...new Set(m.split(/\s*[,;]\s*/).map((x) => x.trim()).filter(Boolean))];

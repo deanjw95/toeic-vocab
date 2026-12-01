@@ -74,7 +74,7 @@ describe('mac example agent', () => {
   });
 
   it('picks words without example, part of speech or a current spelling check', () => {
-    const ok = { id: 'ok', word: 'bid', meaning: '입찰', pos: 'n.', example: 'x', collocation: 'submit a bid', checkedFor: 'bid|입찰', createdAt: 1 };
+    const ok = { id: 'ok', word: 'bid', meaning: '입찰', pos: 'n.', example: 'x', collocation: 'submit a bid', collocationV: 2, checkedFor: 'bid|입찰', createdAt: 1 };
     const rows = latestRows([
       { kind: 'entry', id: 'ok', data: ok },
       { kind: 'entry', id: 'nopos', data: { ...ok, id: 'nopos', pos: '', createdAt: 2 } },
@@ -85,6 +85,7 @@ describe('mac example agent', () => {
     expect(needsAgent(ok)).toBe(false);
     expect(needsAgent({ ...ok, meaning: '입찰하다' })).toBe(true);
     expect(appCheckKey(ok)).toBe(checkKey(ok));
+    expect(needsAgent({ ...ok, collocationV: 1 })).toBe(true); // old-style pair gets remade
   });
 });
 

@@ -2,6 +2,8 @@
 
 export const BATCH = 25;
 export const POS = ['n.', 'v.', 'adj.', 'adv.', 'prep.', 'conj.', 'phr.'];
+/** Bump to regenerate every collocation with the current prompt. 2: complete chunks with a real object. */
+export const COLLOC_V = 2;
 
 /** What the last check looked at; a changed word or meaning is checked again. */
 export const checkKey = (e) => `${String(e.word ?? '').trim()}|${String(e.meaning ?? '').trim()}`;
@@ -57,7 +59,7 @@ export function entriesToProcess(rows) {
   return rows
     .filter((r) => r.kind === 'entry' && r.data)
     .map((r) => r.data)
-    .filter((e) => !String(e.example ?? '').trim() || !e.pos || !e.collocation || e.checkedFor !== checkKey(e))
+    .filter((e) => !String(e.example ?? '').trim() || !e.pos || !e.collocation || e.collocationV !== COLLOC_V || e.checkedFor !== checkKey(e))
     .sort((a, b) => (a.createdAt ?? 0) - (b.createdAt ?? 0));
 }
 /** Kept for older callers: entries with no example. */
@@ -84,8 +86,8 @@ export function buildPrompt(batch) {
     'The same English word can appear several times with different meanings: each item is one meaning, so make its example and collocation clearly about that meaning.',
     '- example: if the item already has an example, return it unchanged. Otherwise write ONE natural English sentence in TOEIC style (Part 5/7: offices, hiring, sales, shipping, finance, events, customer service), using the (corrected) word in the learner\'s meaning, 10 to 22 words.',
     '- exampleKo: a natural Korean translation of the example.',
-    '- collocation: the most common short TOEIC chunk (2 to 4 words) that uses the (corrected) word in the learner\'s meaning, the way Korean TOEIC books teach word pairs: e.g. address (해결하다) -> "address a problem", commission (수수료) -> "earn a commission", agenda (안건) -> "on the agenda". If the word is already a phrase, give a typical chunk using it (take over -> "take over a company").',
-    '- collocationKo: a short Korean gloss of the collocation (e.g. "문제를 해결하다").',
+    '- collocation: the most common TOEIC chunk (2 to 5 words) for the (corrected) word in the learner\'s meaning, the way Korean TOEIC books teach word pairs. It must be a COMPLETE phrase with a concrete everyday business word filled in: never end on a preposition and never use placeholders like ~, A, B, sth, sb, someone, to do. Good: address (해결하다) -> "address a problem", commission (수수료) -> "earn a commission", instrumental (중요한) -> "instrumental in the merger", associate (연관 짓다) -> "associate the brand with quality", intend (의도하다) -> "intend to expand", on the agenda. Bad: "be instrumental in", "associate A with B", "intend to do". If the word is already a phrase, give a typical chunk using it (take over -> "take over a company").',
+    '- collocationKo: a short natural Korean gloss of exactly that collocation (e.g. "문제를 해결하다", "합병에 중요한 역할을 한").',
     'Return every id exactly once. Output only the JSON object.',
     '',
     'Items:',
@@ -129,11 +131,11 @@ export function filledRows(batch, items, now) {
     if (wordFix && wordFix.toLowerCase() !== String(e.word).trim().toLowerCase()) check.word = wordFix;
     if (meaningFix && meaningFix !== String(e.meaning).trim()) check.meaning = meaningFix;
     // a changed word or meaning gets a fresh pair; otherwise keep the one already made
-    const keepPair = !!e.collocation && e.checkedFor === checkKey(e);
+    const keepPair = !!e.collocation && e.collocationV === COLLOC_V && e.checkedFor === checkKey(e);
     const collocation = keepPair ? e.collocation : String(it.collocation ?? '').trim() || e.collocation;
     const collocationKo = keepPair ? e.collocationKo : String(it.collocationKo ?? '').trim() || e.collocationKo;
     const data = { ...e, example, exampleKo, pos, checkedFor: checkKey(e), updatedAt: now };
-    if (collocation) Object.assign(data, { collocation, collocationKo });
+    if (collocation) Object.assign(data, { collocation, collocationKo, collocationV: keepPair ? e.collocationV : COLLOC_V });
     // a word already checked as written keeps the learner's earlier decision (accepted or dismissed)
     if (e.checkedFor !== checkKey(e)) {
       if (Object.keys(check).length) data.check = check;
