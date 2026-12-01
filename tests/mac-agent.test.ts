@@ -59,6 +59,9 @@ describe('mac example agent', () => {
       [{ id: 'm', example: 'The fee is low.', exampleKo: '수수료가 낮다.', pos: 'adj.', wordFix: 'Fee', meaningFix: '수수료' }], 5);
     expect(m.data.pos).toBe('n.'); // learner's choice wins
     expect(m.data.check).toEqual({ meaning: '수수료' }); // case-only word change ignored
+    const [sp] = filledRows([{ id: 's', word: 'qualified', meaning: '자격있는', pos: 'adj.', example: 'x', exampleKo: 'y' }],
+      [{ id: 's', example: '', exampleKo: '', pos: 'adj.', wordFix: '', meaningFix: '자격 있는' }], 5);
+    expect(sp.data.check).toBeUndefined(); // spacing only
   });
 
   it('adds a collocation and keeps an earlier dismissed spelling decision', () => {

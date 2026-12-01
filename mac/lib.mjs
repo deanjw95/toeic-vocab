@@ -140,7 +140,8 @@ export function filledRows(batch, items, now) {
     const meaningFix = String(it.meaningFix ?? '').trim();
     const check = {};
     if (wordFix && wordFix.toLowerCase() !== String(e.word).trim().toLowerCase()) check.word = wordFix;
-    if (meaningFix && meaningFix !== String(e.meaning).trim()) check.meaning = meaningFix;
+    // spacing-only changes (띄어쓰기) are not worth a prompt to the learner
+    if (meaningFix && meaningFix.replace(/\s+/g, '') !== String(e.meaning).replace(/\s+/g, '')) check.meaning = meaningFix;
     // a changed word or meaning gets a fresh pair; otherwise keep the one already made
     const keepPair = !!e.collocation && e.collocationV === COLLOC_V && e.checkedFor === checkKey(e);
     const collocation = keepPair ? e.collocation : String(it.collocation ?? '').trim() || e.collocation;
