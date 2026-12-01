@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { Go } from '../App';
-import { findInSentence } from '../lib/quiz';
+import { findInSentence, shuffleCards } from '../lib/quiz';
 import { formatInterval, previewDue } from '../lib/srs';
 import { useVocab } from '../lib/store';
 import type { Entry, Grade } from '../lib/types';
@@ -12,7 +12,7 @@ const SWIPE_PX = 90;
 
 export default function Study({ go, entries, title }: { go: Go; entries: Entry[]; title: string }) {
   const { cards, settings, grade } = useVocab();
-  const [queue, setQueue] = useState<Entry[]>(entries);
+  const [queue, setQueue] = useState<Entry[]>(() => shuffleCards(entries)); // new order every session
   const [idx, setIdx] = useState(0);
   const [back, setBack] = useState(false);
   const [dx, setDx] = useState(0);

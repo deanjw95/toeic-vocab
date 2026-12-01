@@ -70,3 +70,15 @@ export function distractors(target: Entry, pool: Entry[], field: 'meaning' | 'wo
   }
   return out;
 }
+
+/** Random order, but two cards of the same word are not shown back to back when that can be avoided. */
+export function shuffleCards<T extends { word: string }>(list: T[]): T[] {
+  const key = (e: T) => e.word.trim().toLowerCase();
+  const clashes = (a: T[]) => a.reduce((n, e, i) => n + (i > 0 && key(e) === key(a[i - 1]) ? 1 : 0), 0);
+  let best = shuffle(list);
+  for (let tries = 0; tries < 30 && clashes(best) > 0; tries++) {
+    const next = shuffle(list);
+    if (clashes(next) < clashes(best)) best = next;
+  }
+  return best;
+}

@@ -53,3 +53,17 @@ describe('srs', () => {
     expect(formatInterval(5 * 86_400_000)).toBe('5일');
   });
 });
+
+describe('study order', () => {
+  it('shuffles and keeps two cards of one word apart', async () => {
+    const { shuffleCards } = await import('../src/lib/quiz');
+    const list = [{ word: 'estimate' }, { word: 'Estimate' }, { word: 'agenda' }, { word: 'bid' }];
+    for (let n = 0; n < 50; n++) {
+      const out = shuffleCards(list);
+      expect(out).toHaveLength(4);
+      for (let i = 1; i < out.length; i++) expect(out[i].word.toLowerCase() === out[i - 1].word.toLowerCase()).toBe(false);
+    }
+    const orders = new Set(Array.from({ length: 30 }, () => shuffleCards(list).map((e) => e.word).join()));
+    expect(orders.size).toBeGreaterThan(1);
+  });
+});
