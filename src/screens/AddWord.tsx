@@ -1,7 +1,7 @@
 import { useState, type ChangeEvent } from 'react';
 import type { Go } from '../App';
 import { useVocab } from '../lib/store';
-import { compareMeaning, noKorean, onlyEnglishWord, onlyKorean, POS, splitMeanings } from '../lib/words';
+import { compareMeaning, noKorean, onlyEnglishWord, onlyKorean, splitMeanings } from '../lib/words';
 import { Icon } from '../ui';
 
 /** Words are entered by hand: the meaning the learner wrote down sticks better. Examples are optional;
@@ -10,7 +10,6 @@ import { Icon } from '../ui';
 export default function AddWord({ go }: { go: Go }) {
   const { entries, cards, addEntries, reencounter, syncStatus } = useVocab();
   const [word, setWord] = useState('');
-  const [pos, setPos] = useState('');
   const [meaning, setMeaning] = useState('');
   const [example, setExample] = useState('');
   const [saved, setSaved] = useState('');
@@ -40,7 +39,7 @@ export default function AddWord({ go }: { go: Go }) {
 
   const reset = (msg: string) => {
     setSaved(msg);
-    setWord(''); setPos(''); setMeaning(''); setExample(''); setHint(null);
+    setWord(''); setMeaning(''); setExample(''); setHint(null);
     document.getElementById('word')?.focus();
   };
 
@@ -49,7 +48,7 @@ export default function AddWord({ go }: { go: Go }) {
     const w = word.trim().replace(/\s+/g, ' ');
     const msgs: string[] = [];
     if (newParts.length) {
-      await addEntries(newParts.map((m, i) => ({ word: w, pos: i === 0 ? pos : '', meaning: m, example: i === 0 ? example.trim() : '', day: 0, source: 'user' as const })));
+      await addEntries(newParts.map((m, i) => ({ word: w, pos: '', meaning: m, example: i === 0 ? example.trim() : '', day: 0, source: 'user' as const })));
       msgs.push(`${w} (${newParts.join(', ')}) 카드${newParts.length > 1 ? ` ${newParts.length}장` : ''}을 만들었어요.`);
     }
     for (const e of knownTargets) {
@@ -73,13 +72,6 @@ export default function AddWord({ go }: { go: Go }) {
           <input id="word" lang="en" className="input en" value={word} onChange={filtered('word', onlyEnglishWord, setWord, '영단어 칸에는 영어만 들어가요. 키보드를 영어로 바꿔 주세요.')}
             autoCapitalize="none" autoComplete="off" autoCorrect="off" spellCheck={false} placeholder="예: commission" autoFocus />
           {hint?.field === 'word' && <span className="note" style={{ color: 'var(--again)' }}>{hint.text}</span>}
-        </div>
-
-        <div className="field">
-          <label>품사 <span className="muted" style={{ fontWeight: 400 }}>(선택, 비워 두면 Mac이 채워요)</span></label>
-          <div className="filters" role="group" aria-label="품사" style={{ flexWrap: 'wrap', overflow: 'visible' }}>
-            {POS.map((p) => <button type="button" key={p} className="en" aria-pressed={pos === p} onClick={() => setPos(pos === p ? '' : p)}>{p}</button>)}
-          </div>
         </div>
 
         <div className="field">
