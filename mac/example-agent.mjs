@@ -40,9 +40,9 @@ async function pullAll() {
   let since = 0;
   for (;;) {
     const d = await call({ action: 'sync', since, rows: [] });
+    if (!d.rows.length) break; // don't trust `more`: older servers under-reported it
     rows.push(...d.rows);
     since = d.seq;
-    if (!d.more) break;
   }
   return latestRows(rows);
 }

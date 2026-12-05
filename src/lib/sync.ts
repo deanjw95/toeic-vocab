@@ -180,7 +180,7 @@ export async function runSync(opts: { all?: boolean; create?: boolean } = {}) {
     changed = (await apply(res.rows)) || changed;
     seq = res.seq;
     telegram = res.telegram;
-    if (!res.more) break;
+    if (!res.more && res.rows.length < 1000) break; // a full page may hide more rows
   }
   await setConf({ ...conf, seq, lastAt: Date.now(), telegram });
   return { changed, telegram };

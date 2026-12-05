@@ -1,7 +1,7 @@
 // App <-> server sync and Telegram linking. Authenticated by the sync key only.
 import { CORS, db, json, sha256, tg } from '../_shared/common.ts';
 
-const PULL_LIMIT = 2000;
+const PULL_LIMIT = 1000; // Supabase returns at most 1000 rows per request
 
 /** Registers the Telegram webhook from Supabase's side (GitHub runners get rate-limited). */
 async function ensureWebhook() {
