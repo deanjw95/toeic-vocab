@@ -1,53 +1,73 @@
 import { useMemo, useState } from 'react';
 import type { Go } from '../App';
-import { groupByStart, spellingPairs } from '../lib/lookalike';
+import { groupByStart, sameMeaningGroups, spellingPairs } from '../lib/lookalike';
 import { useVocab } from '../lib/store';
 import type { Entry } from '../lib/types';
 import { Icon, speak } from '../ui';
 
-const PAIRS = 'pairs';
+type View = 'start' | 'meaning' | 'spelling';
 
-/** Words that start the same way (com-, dis-, app-, acc-…) side by side, with a quiz that only uses look-alikes. */
+/** Look-alikes side by side: words that start the same way (com-, dis-, app-, acc-…), words with the same meaning,
+ *  and words spelled a letter or two apart. Group quizzes only use the group's own words as wrong choices. */
 export default function Lookalike({ go, initial }: { go: Go; initial?: string }) {
   const { entries } = useVocab();
   const groups = useMemo(() => groupByStart(entries), [entries]);
+  const same = useMemo(() => sameMeaningGroups(entries), [entries]);
   const pairs = useMemo(() => spellingPairs(entries), [entries]);
-  const tabs = [
-    ...groups.map((g) => ({ key: g.prefix, label: `${g.prefix}- ${g.words.length}` })),
-    ...(pairs.length ? [{ key: PAIRS, label: `철자 비슷 ${pairs.length}` }] : []),
-  ];
-  const [sel, setSel] = useState(tabs.some((t) => t.key === initial) ? initial! : tabs[0]?.key);
+  const [view, setView] = useState<View>('start');
+  const [sel, setSel] = useState(groups.some((g) => g.prefix === initial) ? initial! : groups[0]?.prefix);
   const group = groups.find((g) => g.prefix === sel);
-
-  const byWord = (list: Entry[]) => {
-    const m = new Map<string, Entry[]>();
-    for (const e of list) {
-      const k = e.word.trim().toLowerCase();
-      m.set(k, [...(m.get(k) ?? []), e]);
-    }
-    return m;
-  };
 
   return (
     <main className="page with-tabs">
       <div>
         <h1 className="h1">헷갈리는 단어</h1>
-        <p className="muted small" style={{ margin: '4px 0 0' }}>시작이 같거나 철자가 비슷한 내 단어를 묶어서 보여 줘요. 퀴즈 보기도 같은 묶음 단어로만 나와요.</p>
+        <p className="muted small" style={{ margin: '4px 0 0' }}>시작이 같거나, 뜻이 같거나, 철자가 비슷한 내 단어를 묶어서 보여 줘요.</p>
       </div>
 
-      {!tabs.length ? (
+      <div className="seg" role="group" aria-label="묶는 방식" style={{ flex: 'none' }}>
+        <button aria-pressed={view === 'start'} onClick={() => setView('start')}>시작이 같음 {groups.length}</button>
+        <button aria-pressed={view === 'meaning'} onClick={() => setView('meaning')}>뜻이 같음 {same.length}</button>
+        <button aria-pressed={view === 'spelling'} onClick={() => setView('spelling')}>철자 비슷 {pairs.length}</button>
+      </div>
+
+      {view === 'start' && (!groups.length ? (
         <div className="card empty">아직 묶을 단어가 없어요.<br />com-, dis-, app-, acc-처럼 시작이 같은 단어를 넣으면 여기에 모여요.</div>
       ) : (
-        <div className="filters" role="group" aria-label="묶음">
-          {tabs.map((t) => (
-            <button key={t.key} className="en" aria-pressed={sel === t.key} onClick={() => setSel(t.key)}>{t.label}</button>
-          ))}
+        <>
+          <div className="lk-picks" role="group" aria-label="시작 글자">
+            {groups.map((g) => (
+              <button key={g.prefix} className="en" aria-pressed={sel === g.prefix} onClick={() => setSel(g.prefix)}>
+                {g.prefix}-<span>{g.words.length}</span>
+              </button>
+            ))}
+          </div>
+          {group && <GroupView key={group.prefix} go={go} prefix={group.prefix} entries={group.entries} words={byWord(group.entries)} missing={group.missing} />}
+        </>
+      ))}
+
+      {view === 'meaning' && (!same.length ? (
+        <div className="card empty">뜻이 같은 단어가 아직 없어요.<br />assess와 appraise처럼 같은 뜻으로 적은 다른 단어가 여기에 모여요.</div>
+      ) : (
+        <div className="list">
+          {same.map((g) => {
+            const m = byWord(g.entries);
+            return (
+              <div className="item lk-pair" key={g.meaning}>
+                <div className="grow">
+                  <div className="w" style={{ fontSize: 16 }}>{g.meaning}</div>
+                  {g.words.map((w) => <WordLine key={w} w={w} meaning={(m.get(w) ?? []).map((e) => e.meaning).join(', ')} />)}
+                </div>
+                <button className="chip" style={{ background: 'var(--surface-2)', border: 0 }} onClick={() => go({ name: 'study', entries: g.entries, title: `뜻이 같은 단어: ${g.meaning}` })}>카드</button>
+              </div>
+            );
+          })}
         </div>
-      )}
+      ))}
 
-      {group && <GroupView key={group.prefix} go={go} prefix={group.prefix} entries={group.entries} words={byWord(group.entries)} missing={group.missing} />}
-
-      {sel === PAIRS && (
+      {view === 'spelling' && (!pairs.length ? (
+        <div className="card empty">철자가 비슷한 짝이 아직 없어요.<br />adapt와 adopt처럼 한두 글자만 다른 단어가 여기에 모여요.</div>
+      ) : (
         <div className="list">
           {pairs.map(([a, b]) => {
             const m = byWord(entries.filter((e) => [a, b].includes(e.word.trim().toLowerCase())));
@@ -55,21 +75,34 @@ export default function Lookalike({ go, initial }: { go: Go; initial?: string })
             return (
               <div className="item lk-pair" key={a + b}>
                 <div className="grow">
-                  {[a, b].map((w) => (
-                    <div key={w} className="row" style={{ gap: 8 }}>
-                      <button className="icon-btn" style={{ background: 'none', width: 32, height: 32 }} aria-label={`${w} 발음 듣기`} onClick={() => speak(w)}><Icon name="sound" size={16} color="var(--muted)" /></button>
-                      <span className="w en">{w}</span>
-                      <span className="m grow">{(m.get(w) ?? []).map((e) => e.meaning).join(', ')}</span>
-                    </div>
-                  ))}
+                  {[a, b].map((w) => <WordLine key={w} w={w} meaning={(m.get(w) ?? []).map((e) => e.meaning).join(', ')} />)}
                 </div>
                 <button className="chip" style={{ background: 'var(--surface-2)', border: 0 }} onClick={() => go({ name: 'study', entries: list, title: `${a} / ${b}` })}>카드</button>
               </div>
             );
           })}
         </div>
-      )}
+      ))}
     </main>
+  );
+}
+
+function byWord(list: Entry[]) {
+  const m = new Map<string, Entry[]>();
+  for (const e of list) {
+    const k = e.word.trim().toLowerCase();
+    m.set(k, [...(m.get(k) ?? []), e]);
+  }
+  return m;
+}
+
+function WordLine({ w, meaning }: { w: string; meaning: string }) {
+  return (
+    <div className="row" style={{ gap: 8 }}>
+      <button className="icon-btn" style={{ background: 'none', width: 32, height: 32 }} aria-label={`${w} 발음 듣기`} onClick={() => speak(w)}><Icon name="sound" size={16} color="var(--muted)" /></button>
+      <span className="w en">{w}</span>
+      <span className="m grow">{meaning}</span>
+    </div>
   );
 }
 

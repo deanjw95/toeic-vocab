@@ -87,3 +87,34 @@ export function spellingPairs<T extends { word: string }>(entries: T[]): [string
     }
   return pairs;
 }
+
+/** The core of one sense: no spacing or punctuation, and 보상하다 / 보상되다 / 보상 count as one. */
+const senseCore = (s: string) => s.replace(/[\s,./()~·;:\-?!'"…]/g, '').replace(/(하다|되다|시키다|하는|된|한)$/, '');
+
+export interface SameMeaning<T> {
+  /** The sense as the learner first wrote it. */
+  meaning: string;
+  entries: T[];
+  words: string[];
+}
+
+/** Different words the learner gave the same meaning (assess / appraise = 평가하다), for Part 7 paraphrases. */
+export function sameMeaningGroups<T extends { word: string; meaning: string }>(entries: T[]): SameMeaning<T>[] {
+  const byCore = new Map<string, { meaning: string; entries: T[] }>();
+  for (const e of entries) {
+    const senses = e.meaning.split(/[,/;·]/).map((s) => s.trim()).filter(Boolean);
+    for (const s of new Set(senses)) {
+      const k = senseCore(s);
+      if (k.length < 2) continue; // one syllable is too loose to group on
+      const g = byCore.get(k) ?? { meaning: s, entries: [] };
+      if (!g.entries.includes(e)) g.entries.push(e);
+      byCore.set(k, g);
+    }
+  }
+  const out: SameMeaning<T>[] = [];
+  for (const g of byCore.values()) {
+    const words = [...new Set(g.entries.map((e) => key(e.word)))].sort();
+    if (words.length >= 2) out.push({ meaning: g.meaning, entries: g.entries, words });
+  }
+  return out.sort((a, b) => b.words.length - a.words.length || a.meaning.localeCompare(b.meaning));
+}
