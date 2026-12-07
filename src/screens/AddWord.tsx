@@ -1,5 +1,5 @@
 import { useState, type ChangeEvent } from 'react';
-import type { Go } from '../App';
+import type { Go, Route } from '../App';
 import { useVocab } from '../lib/store';
 import { compareMeaning, noKorean, onlyEnglishWord, onlyKorean, splitMeanings } from '../lib/words';
 import { Icon } from '../ui';
@@ -7,9 +7,9 @@ import { Icon } from '../ui';
 /** Words are entered by hand: the meaning the learner wrote down sticks better. Examples are optional;
  *  missing ones are filled later by the Mac example agent (see mac/README). Each meaning is its own card:
  *  "수수료, 위원회" saves two cards, and a meaning already saved for the word counts as met again. */
-export default function AddWord({ go }: { go: Go }) {
+export default function AddWord({ go, initialWord = '', back = { name: 'words' } }: { go: Go; initialWord?: string; back?: Route }) {
   const { entries, cards, addEntries, reencounter, syncStatus } = useVocab();
-  const [word, setWord] = useState('');
+  const [word, setWord] = useState(initialWord);
   const [meaning, setMeaning] = useState('');
   const [example, setExample] = useState('');
   const [saved, setSaved] = useState('');
@@ -62,7 +62,7 @@ export default function AddWord({ go }: { go: Go }) {
   return (
     <main className="page">
       <div className="topbar">
-        <button className="icon-btn" aria-label="뒤로" onClick={() => go({ name: 'words' })}><Icon name="back" /></button>
+        <button className="icon-btn" aria-label="뒤로" onClick={() => go(back)}><Icon name="back" /></button>
         <h1 className="h1 grow" style={{ fontSize: 20 }}>단어 추가</h1>
       </div>
 
@@ -70,13 +70,13 @@ export default function AddWord({ go }: { go: Go }) {
         <div className="field">
           <label htmlFor="word">영단어</label>
           <input id="word" lang="en" className="input en" value={word} onChange={filtered('word', onlyEnglishWord, setWord, '영단어 칸에는 영어만 들어가요. 키보드를 영어로 바꿔 주세요.')}
-            autoCapitalize="none" autoComplete="off" autoCorrect="off" spellCheck={false} placeholder="예: commission" autoFocus />
+            autoCapitalize="none" autoComplete="off" autoCorrect="off" spellCheck={false} placeholder="예: commission" autoFocus={!initialWord} />
           {hint?.field === 'word' && <span className="note" style={{ color: 'var(--again)' }}>{hint.text}</span>}
         </div>
 
         <div className="field">
           <label htmlFor="meaning">뜻</label>
-          <input id="meaning" lang="ko" className="input" value={meaning} onChange={filtered('meaning', onlyKorean, setMeaning, '뜻 칸에는 한국어만 들어가요. 키보드를 한글로 바꿔 주세요.')}
+          <input id="meaning" lang="ko" className="input" autoFocus={!!initialWord} value={meaning} onChange={filtered('meaning', onlyKorean, setMeaning, '뜻 칸에는 한국어만 들어가요. 키보드를 한글로 바꿔 주세요.')}
             autoComplete="off" placeholder="예: 수수료" />
           {hint?.field === 'meaning' && <span className="note" style={{ color: 'var(--again)' }}>{hint.text}</span>}
           {existing.length > 0 && (

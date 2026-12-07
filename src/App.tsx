@@ -10,21 +10,24 @@ import Wrong from './screens/Wrong';
 import Words from './screens/Words';
 import AddWord from './screens/AddWord';
 import Settings from './screens/Settings';
+import Lookalike from './screens/Lookalike';
 
 export type Route =
   | { name: 'home' }
   | { name: 'words'; filter?: string }
   | { name: 'wrong' }
   | { name: 'settings' }
-  | { name: 'add' }
+  | { name: 'lookalike'; group?: string }
+  | { name: 'add'; word?: string; back?: Route }
   | { name: 'study'; entries: Entry[]; title: string }
-  | { name: 'quiz'; entries: Entry[]; title: string; mode?: QuizMode };
+  | { name: 'quiz'; entries: Entry[]; title: string; mode?: QuizMode; pool?: Entry[] };
 
 export type Go = (r: Route) => void;
 
-const TABS: { name: 'home' | 'words' | 'wrong' | 'settings'; label: string; icon: string }[] = [
+const TABS: { name: 'home' | 'words' | 'lookalike' | 'wrong' | 'settings'; label: string; icon: string }[] = [
   { name: 'home', label: '홈', icon: 'home' },
   { name: 'words', label: '단어장', icon: 'book' },
+  { name: 'lookalike', label: '헷갈림', icon: 'twins' },
   { name: 'wrong', label: '오답노트', icon: 'alert' },
   { name: 'settings', label: '설정', icon: 'gear' },
 ];
@@ -67,9 +70,10 @@ export default function App() {
       {route.name === 'words' && <Words go={go} initialFilter={route.filter} />}
       {route.name === 'wrong' && <Wrong go={go} />}
       {route.name === 'settings' && <Settings />}
-      {route.name === 'add' && <AddWord go={go} />}
+      {route.name === 'lookalike' && <Lookalike go={go} initial={route.group} />}
+      {route.name === 'add' && <AddWord key={nav} go={go} initialWord={route.word} back={route.back} />}
       {route.name === 'study' && <Study key={nav} go={go} entries={route.entries} title={route.title} />}
-      {route.name === 'quiz' && <Quiz key={nav} go={go} entries={route.entries} title={route.title} initialMode={route.mode} />}
+      {route.name === 'quiz' && <Quiz key={nav} go={go} entries={route.entries} title={route.title} initialMode={route.mode} pool={route.pool} />}
       {showTabs && (
         <div className="tabbar">
           <nav aria-label="메뉴">
