@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { groupByStart, spellingPairs } from '../src/lib/lookalike';
+import { groupByStart, sameMeaningGroups, spellingPairs } from '../src/lib/lookalike';
 
 const w = (...words: string[]) => words.map((word) => ({ word }));
 
@@ -29,5 +29,22 @@ describe('spellingPairs', () => {
       ['adapt', 'adopt'],
       ['discreet', 'discrete'],
     ]);
+  });
+});
+
+describe('sameMeaningGroups', () => {
+  it('groups different words with the same sense, ignoring 하다/되다 endings', () => {
+    const g = sameMeaningGroups([
+      { word: 'assess', meaning: '평가하다' },
+      { word: 'appraise', meaning: '평가, 감정하다' },
+      { word: 'evaluate', meaning: '평가 하다' },
+      { word: 'assess', meaning: '부과하다' },
+      { word: 'compensate', meaning: '보상하다' },
+    ]);
+    expect(g).toHaveLength(1);
+    expect(g[0].words).toEqual(['appraise', 'assess', 'evaluate']);
+  });
+  it('needs two different words', () => {
+    expect(sameMeaningGroups([{ word: 'fee', meaning: '수수료' }, { word: 'Fee', meaning: '수수료' }])).toEqual([]);
   });
 });
