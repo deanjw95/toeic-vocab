@@ -56,7 +56,7 @@ a { color: var(--accent-ink); }
 .page.with-tabs { padding-bottom: calc(96px + env(safe-area-inset-bottom)); }
 
 .tabbar { position: fixed; left: 0; right: 0; bottom: 0; background: var(--surface); border-top: 1px solid var(--line); padding-bottom: env(safe-area-inset-bottom); z-index: 10; }
-.tabbar nav { max-width: 560px; margin: 0 auto; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.tabbar nav { max-width: 560px; margin: 0 auto; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); }
 .tabbar button { border: 0; background: none; height: 64px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; font-size: 11px; color: var(--muted); }
 .tabbar button[aria-current='page'] { color: var(--accent); font-weight: 700; }
 
@@ -208,3 +208,9 @@ select.input { appearance: auto; }
 .flash .rel-k { grid-column: 1; grid-row: 1 / span 3; font-size: 12px; font-weight: 700; color: var(--muted); padding-top: 2px; }
 .flash .related b { font-family: var(--serif); font-size: 16px; color: var(--ink); }
 .flash .related i { color: var(--muted); }
+
+.lk-pre { color: var(--accent); }
+.lk-pair .row .w { min-width: 0; }
+.lk-ref { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; }
+.lk-ref button { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; text-align: left; border: 1px dashed var(--line); background: var(--surface); border-radius: 16px; padding: 10px 12px; }
+.lk-ref button .en { font-family: var(--serif); font-size: 17px; }

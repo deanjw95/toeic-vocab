@@ -12,16 +12,18 @@ const LETTERS = ['A', 'B', 'C', 'D'];
 
 interface Outcome { entry: Entry; ok: boolean }
 
-export default function Quiz({ go, entries, title, initialMode = 'choice' }: { go: Go; entries: Entry[]; title: string; initialMode?: QuizMode }) {
+export default function Quiz({ go, entries, title, initialMode = 'choice', pool }: { go: Go; entries: Entry[]; title: string; initialMode?: QuizMode; pool?: Entry[] }) {
   const { entries: all, settings, grade } = useVocab();
   const [mode, setMode] = useState<QuizMode>(initialMode);
   const [round, setRound] = useState(0);
   const questions = useMemo(() => shuffle(entries).slice(0, settings.quizLength), [entries, settings.quizLength, round]);
   const [i, setI] = useState(0);
   const [outcomes, setOutcomes] = useState<Outcome[]>([]);
+  // a look-alike group quizzes against its own words (4+ distinct words), so the wrong choices are the confusing ones
+  const choicePool = pool && new Set(pool.map((e) => e.word.trim().toLowerCase())).size >= 4 ? pool : all.length >= 4 ? all : entries;
 
   const restart = (list?: Entry[]) => {
-    if (list) go({ name: 'quiz', entries: list, title: '틀린 단어 다시', mode });
+    if (list) go({ name: 'quiz', entries: list, title: '틀린 단어 다시', mode, pool });
     else { setRound((r) => r + 1); setI(0); setOutcomes([]); }
   };
 
@@ -79,7 +81,7 @@ export default function Quiz({ go, entries, title, initialMode = 'choice' }: { g
         <span className="count">{i + 1} / {questions.length}</span>
       </div>
       {mode === 'choice'
-        ? <Choice key={`c${round}-${i}`} q={q} pool={all.length >= 4 ? all : entries} onDone={record} onNext={() => setI(i + 1)} />
+        ? <Choice key={`c${round}-${i}`} q={q} pool={choicePool} onDone={record} onNext={() => setI(i + 1)} />
         : <Typing key={`t${round}-${i}`} q={q} onDone={record} onNext={() => setI(i + 1)} />}
     </main>
   );
